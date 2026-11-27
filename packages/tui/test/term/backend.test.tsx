@@ -187,7 +187,7 @@ describe("TermBackend main surface", () => {
 		backend.stop();
 	});
 
-	it("keeps the dock at the bottom once the viewport filled the screen", () => {
+	it("keeps the dock flush below live rows when content collapses after filling the screen", () => {
 		const driver = new FakeDriver();
 		const tool = signal(lines("t", 5));
 		const sheet = signal(false);
@@ -206,31 +206,28 @@ describe("TermBackend main surface", () => {
 		// 7 live rows in 5: both blocks still run, each keeps a row and the newer the rest.
 		expect(driver.viewport).toEqual(["a1", "t1", "t2", "t3", "t4", "dock"]);
 
-		// The tool's output collapses: blank rows hold the dock where it was.
+		// The tool's output collapses: no blank gap is inserted between main and dock.
 		tool.set(["t0"]);
 		backend.renderNow();
-		expect(driver.viewport).toEqual(["a0", "a1", "t0", "", "", "dock"]);
-		// The padding is no live content: a settled block does not retire for it.
+		expect(driver.viewport).toEqual(["a0", "a1", "t0", "dock"]);
+		// Shrinking does not force settled blocks into history.
 		settle(surface.main()[0]!);
 		backend.renderNow();
 		expect(driver.history).toEqual([]);
-		// A fullscreen layer leaves the normal screen as it was: closing it keeps the dock in place.
+		// A fullscreen layer leaves the normal screen as it was.
 		sheet.set(true);
 		backend.renderNow();
 		expect(driver.frames.at(-1)!.fullscreen).toBeDefined();
 		sheet.set(false);
 		backend.renderNow();
-		expect(driver.viewport).toEqual(["a0", "a1", "t0", "", "", "dock"]);
-
-		// A display replay lets the viewport shrink again; so does a resize.
-		driver.replay();
-		backend.renderNow();
 		expect(driver.viewport).toEqual(["a0", "a1", "t0", "dock"]);
+
+		// Re-growing and collapsing again stays flush; resize keeps only what fits.
 		tool.set(lines("t", 5));
 		backend.renderNow();
 		tool.set(["t0"]);
 		backend.renderNow();
-		expect(driver.viewport.length).toBe(6);
+		expect(driver.viewport).toEqual(["t0", "dock"]);
 		driver.rows = 8;
 		backend.renderNow();
 		expect(driver.viewport).toEqual(["t0", "dock"]);

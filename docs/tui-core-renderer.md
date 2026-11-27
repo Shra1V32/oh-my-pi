@@ -161,11 +161,11 @@ Dock rows a painter reports as `Block.covering` (the composer's completion
 popup) draw over the transcript instead of taking room from it: the room for
 `main` stays as it was, and the live rows under them are hidden, not retired.
 
-Once the viewport has reached the bottom of the screen it keeps its height
-there: when live content shrinks, blank rows between the live main rows and the
-dock keep the dock at the bottom. Those rows are not live rows: retirement and
-allocation never count them. A replay and a resize reset it; a fullscreen
-layer leaves the normal screen, and so the pinned viewport, as it was.
+When live content shrinks after reaching the bottom of the screen, the dock
+stays flush directly under the live main rows (no blank gap inserted between
+them) and the writer erases the vacated rows below the dock. The backend still
+tracks the viewport's screen span for image clipping above it and layer
+anchoring below it; a replay or a resize resets the span.
 
 ### 2.2 Fullscreen screen mode
 

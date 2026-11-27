@@ -94,7 +94,7 @@ export const NATIVE_TAIL: readonly DockSlot[] = ["pendingShell", "ask"];
  * screen, and the ones they cover come back when the slot empties instead of
  * moving into history.
  */
-export const COVERING: readonly DockSlot[] = ["report", "ask"];
+export const COVERING: readonly DockSlot[] = ["btw", "report", "omfg", "cleanse", "ask"];
 
 /** The dock's slots. */
 export class Dock {

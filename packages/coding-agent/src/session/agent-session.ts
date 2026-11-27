@@ -577,6 +577,7 @@ import { AutoParallelCoordinator } from "./auto-parallel";
 import { LeftoverProcessTracker } from "./leftover-processes";
 import { EAGER_TODO_PRELUDE_MESSAGE_TYPE, TodoTracker, type TodoTrackerHost } from "./todo-tracker";
 import { TtsrCoordinator, type TtsrCoordinatorHost } from "./ttsr-coordinator";
+import { WorkEfficiencyTracker } from "./work-efficiency-tracker";
 
 import { cfgAdvisorEnabled, cfgAdvisorMaxNotesPerUpdate } from "../advisor/settings";
 import { cfgDisasmBackend } from "../disasm/active";
@@ -1262,6 +1263,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 	#planModeReminderCount = 0;
 	#planModeReminderAwaitingProgress = false;
 	readonly #todo: TodoTracker;
+	readonly #workEfficiency: WorkEfficiencyTracker;
 	readonly #leftoverProcesses: LeftoverProcessTracker;
 	readonly #autoParallel: AutoParallelCoordinator;
 	readonly #modelMentions: ModelMentionRegistry;
@@ -2434,6 +2436,10 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			phasesChanged: () => this.#mirrorTodoPhases(),
 		};
 		this.#todo = new TodoTracker(todoHost);
+		this.#workEfficiency = new WorkEfficiencyTracker({
+			model: () => this.model,
+			getActiveToolNames: () => this.getActiveToolNames(),
+		});
 		this.#leftoverProcesses = new LeftoverProcessTracker({
 			agent: this.agent,
 			sessionManager: this.sessionManager,
@@ -2811,6 +2817,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			// Mid-run todo reconciliation — evaluated at injection time so a turn
 			// that flips a todo just before this poll suppresses the nudge.
 			thunks.push(() => this.#todo.takeMidRunNudge());
+			thunks.push(() => this.#workEfficiency.takeMidRunNudge(boundary));
 			const contextNotesReminder = this.#experimentalContextNotesReminder;
 			if (contextNotesReminder) {
 				this.#experimentalContextNotesReminder = undefined;
@@ -5031,6 +5038,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			for (const block of event.message.content) {
 				if (block.type === "toolCall") this.#runToolCallIds.add(block.id);
 			}
+			this.#workEfficiency.onAssistantMessage(event.message);
 			this.#cacheWarmer?.onResponse(event.message);
 			const deferred = this.#deferredTitle;
 			if (deferred && !deferred.replied) {
@@ -9286,6 +9294,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 		}
 		this.#noteUserTurn();
 		this.#todo.resetCycle();
+		this.#workEfficiency.reset();
 		this.#resetPromptMaintenanceState();
 		this.#scheduleAgentContinue({ source: "manual-continue", turnRecords: [prompt] });
 	}
@@ -10101,6 +10110,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			this.#irc.flushPending();
 
 			this.#todo.resetCycle();
+			this.#workEfficiency.reset();
 			this.#resetPromptMaintenanceState();
 			this.#recovery.setAcceptTerminalEmptyStop(options?.acceptTerminalEmptyStop === true);
 
@@ -13064,6 +13074,7 @@ export class AgentSession implements SettingsScope, AgentViewSession {
 			this.sessionManager.appendServiceTierChange(this.#models.serviceTierEntry());
 
 			this.#todo.resetCycle();
+			this.#workEfficiency.reset();
 			this.#planReferenceSent = false;
 			this.#planReferencePath = "local://PLAN.md";
 			this.#planReferenceApproved = false;

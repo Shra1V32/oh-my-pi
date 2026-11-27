@@ -4,7 +4,7 @@ Everything above was written by the parent agent, which keeps running and owns t
 
 Your whole task is the user message that follows.
 - "The task", "actionable work", and "done" in your instructions mean this assignment only.
-- Parent's plans, todos, in-flight tool calls, unfinished edits: NEVER resume, finish, or fix them.
+- Parent's plans, todos, subagents, background jobs, in-flight tool calls, unfinished edits: NEVER resume, wait on, finish, or fix them (their results never route to you).
 - Parent edits this working tree concurrently; files MAY change or break under you. Touch only what the assignment needs.
 {{#if todoTool}}
 - Your todo list holds only this assignment; mark it done before your final report.

@@ -89,38 +89,46 @@ export function replayPrompt(replay: readonly Message[]): ContentBlock[] {
 	while (split > 0 && isInputMessage(replay[split - 1]!)) split--;
 	const blocks: ContentBlock[] = [];
 	if (split > 0) {
-		blocks.push({ type: "text", text: prompt.render(transcriptTemplate, {}) });
+		const textParts: string[] = [prompt.render(transcriptTemplate, {})];
+		const flushText = (): void => {
+			if (textParts.length === 0) return;
+			blocks.push({ type: "text", text: textParts.join("\n") });
+			textParts.length = 0;
+		};
 		for (const message of replay.slice(0, split)) {
 			const tag = message.role === "toolResult" ? "tool_result" : message.role;
 			const attrs =
 				message.role === "toolResult"
 					? ` id=${JSON.stringify(message.toolCallId)} name=${JSON.stringify(message.toolName)} error=${message.isError}`
 					: "";
-			blocks.push({ type: "text", text: `<${tag}${attrs}>` });
-			if (typeof message.content === "string") blocks.push({ type: "text", text: message.content });
-			else
+			textParts.push(`<${tag}${attrs}>`);
+			if (typeof message.content === "string") {
+				textParts.push(message.content);
+			} else {
 				for (const part of message.content) {
 					switch (part.type) {
 						case "text":
-							blocks.push({ type: "text", text: part.text });
+							textParts.push(part.text);
 							break;
 						case "image":
+							flushText();
 							blocks.push({ type: "image", data: part.data, mimeType: part.mimeType });
 							break;
 						case "thinking":
-							blocks.push({ type: "text", text: `<thinking>${part.thinking}</thinking>` });
+							// Omit unsigned historical chain-of-thought on replay; checkpoint digests still hash it.
 							break;
 						case "toolCall":
-							blocks.push({
-								type: "text",
-								text: `<tool_call id=${JSON.stringify(part.id)} name=${JSON.stringify(part.name)}>${stableStringifyJson(part.arguments)}</tool_call>`,
-							});
+							textParts.push(
+								`<tool_call id=${JSON.stringify(part.id)} name=${JSON.stringify(part.name)}>${stableStringifyJson(part.arguments)}</tool_call>`,
+							);
 							break;
 					}
 				}
-			blocks.push({ type: "text", text: `</${tag}>` });
+			}
+			textParts.push(`</${tag}>`);
 		}
-		blocks.push({ type: "text", text: "</conversation-checkpoint>" });
+		textParts.push("</conversation-checkpoint>");
+		flushText();
 	}
 	for (const message of replay.slice(split)) {
 		if (isInputMessage(message)) blocks.push(...inputBlocks(message));

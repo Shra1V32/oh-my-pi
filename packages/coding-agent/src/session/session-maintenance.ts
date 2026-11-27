@@ -851,8 +851,11 @@ export class SessionMaintenance {
 				// Cache-stable boundary: never re-write the warm, already-sent prefix
 				// (deep stale/age victims) or summarized-away entries every turn.
 				keepBoundaryId,
-				// Prefix-bound thinking cannot survive rewrites inside a warm provider prefix.
-				cacheWarmSuffixTokens: model?.thinking?.prefixBinding === true ? 0 : PRUNE_CACHE_WARM_SUFFIX_TOKENS,
+				// Prefix-bound thinking and stateful ACP conversations cannot survive rewrites inside a warm prefix.
+				cacheWarmSuffixTokens:
+					model?.thinking?.prefixBinding === true || model?.api === "antigravity-acp"
+						? 0
+						: PRUNE_CACHE_WARM_SUFFIX_TOKENS,
 				cacheLookbackPositions: model ? resolvePromptCacheLookback(model) : undefined,
 				convertToLlm: messages => convertToLlm(messages, model),
 			}),
@@ -901,8 +904,9 @@ export class SessionMaintenance {
 				// region once the cache is genuinely cold (idle exceeds the 1h TTL).
 				keepBoundaryId,
 				idleFlushMs: PRUNE_IDLE_FLUSH_MS,
-				// Prefix-bound thinking cannot survive rewrites inside a warm provider prefix.
-				suffixTokenLimit: model?.thinking?.prefixBinding === true ? 0 : undefined,
+				// Prefix-bound thinking and stateful ACP conversations cannot survive rewrites inside a warm prefix.
+				suffixTokenLimit:
+					model?.thinking?.prefixBinding === true || model?.api === "antigravity-acp" ? 0 : undefined,
 				cacheLookbackPositions: model ? resolvePromptCacheLookback(model) : undefined,
 				convertToLlm: messages => convertToLlm(messages, model),
 			}),
